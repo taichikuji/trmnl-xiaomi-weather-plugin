@@ -30,7 +30,7 @@
     {% assign portrait_hours = hours.size | at_most: 8 %}
     <div class="grid grid--cols-{{ hours.size }} portrait:grid--cols-{{ portrait_hours }} lg:portrait:grid--cols-{{ hours.size }} gap--xsmall">
       {% for hour in hours %}
-      <div class="flex flex--col flex--center gap--none{% if forloop.index > portrait_hours %} portrait:hidden lg:portrait:flex{% endif %}">
+      <div class="flex flex--col flex--center gap--none{% if forloop.index > portrait_hours %} portrait:hidden lg:portrait:flex lg:portrait:gap--none{% endif %}">
         <span class="label lg:label--large">{{ hour.time }}</span>
         <img class="w--9 h--9 lg:w--14 lg:h--14 lg:portrait:w--12 lg:portrait:h--12" src="{{ hour.icon_url }}" alt="{{ hour.condition | escape }}">
         <span class="value value--xsmall lg:value--small lg:portrait:value--xsmall">{{ hour.temperature }}</span>
