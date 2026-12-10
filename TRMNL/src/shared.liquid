@@ -170,37 +170,10 @@ TRMNL template/endtemplate tags use the plain documented syntax, without hyphens
 {%- capture observed_json -%}{% render 'weather_epoch', value: current_weather.pubTime %}{%- endcapture -%}
 {%- capture sun_json -%}{% render 'weather_values', block: daily_weather.sunRiseSet %}{%- endcapture -%}
 {%- assign sun_times = sun_json | parse_json -%}
-{%- assign observed = observed_json | parse_json -%}
-{%- assign observation_iso = current_weather.pubTime | default: '' -%}
-{%- assign offset_sign = observation_iso | slice: -6, 1 -%}
-{%- assign zone_end = observation_iso | slice: -1, 1 -%}
-{%- assign today_key = nil -%}
-{%- if observed != nil -%}
-  {%- if offset_sign == '+' or offset_sign == '-' or zone_end == 'Z' -%}
-    {%- comment -%}Shift the render clock by the difference between the observation's local and UTC minutes.{%- endcomment -%}
-    {%- assign wall_seconds = observation_iso | slice: 0, 16 | append: ':00Z' | date: '%s' | plus: 0 -%}
-    {%- assign observed_minute = observed | divided_by: 60000 | floor | times: 60 -%}
-    {%- assign local_seconds = reference_time | divided_by: 1000.0 | minus: observed_minute | plus: wall_seconds -%}
-    {%- assign today_key = local_seconds | divided_by: 86400.0 | floor -%}
-    {%- assign tomorrow_key = today_key | plus: 1 -%}
-  {%- endif -%}
-{%- endif -%}
-{%- assign observed_date = observation_iso | slice: 0, 10 -%}
-{%- assign today_sun = nil -%}{%- assign observed_sun = nil -%}
-{%- for sun in sun_times -%}
-  {%- assign sun_date = sun.from | slice: 0, 10 -%}
-  {%- assign sun_noon = sun_date | append: 'T12:00:00Z' -%}
-  {%- capture sun_day_json -%}{% render 'weather_epoch', value: sun_noon %}{%- endcapture -%}
-  {%- assign sun_day = sun_day_json | parse_json -%}
-  {%- if sun_day != nil and today_key != nil -%}
-    {%- assign sun_key = sun_day | divided_by: 86400000.0 | floor -%}
-    {%- if sun_key == today_key -%}{%- assign today_sun = sun -%}{%- endif -%}
-  {%- endif -%}
-  {%- if sun_date == observed_date -%}{%- assign observed_sun = sun -%}{%- endif -%}
-{%- endfor -%}
-{%- capture rise_json -%}{% render 'weather_epoch', value: observed_sun.from %}{%- endcapture -%}
-{%- capture set_json -%}{% render 'weather_epoch', value: observed_sun.to %}{%- endcapture -%}
+{%- capture rise_json -%}{% render 'weather_epoch', value: sun_times[0].from %}{%- endcapture -%}
+{%- capture set_json -%}{% render 'weather_epoch', value: sun_times[0].to %}{%- endcapture -%}
 {%- liquid
+  assign observed = observed_json | parse_json
   assign rise = rise_json | parse_json
   assign set = set_json | parse_json
   assign night = false
@@ -214,14 +187,15 @@ TRMNL template/endtemplate tags use the plain documented syntax, without hyphens
   if observed != nil and age > 10800000
     assign stale = true
   endif
+  assign observed_date = current_weather.pubTime | default: '' | slice: 0, 10
   assign date_label = 'Waiting for weather'
   if observed != nil
     assign date_label = observed_date | append: 'T12:00:00Z' | date: '%a · %-d %b'
   endif
 -%}
 {%- capture observed_at -%}{% render 'weather_time', value: current_weather.pubTime %}{%- endcapture -%}
-{%- capture sunrise -%}{% render 'weather_time', value: today_sun.from %}{%- endcapture -%}
-{%- capture sunset -%}{% render 'weather_time', value: today_sun.to %}{%- endcapture -%}
+{%- capture sunrise -%}{% render 'weather_time', value: sun_times[0].from %}{%- endcapture -%}
+{%- capture sunset -%}{% render 'weather_time', value: sun_times[0].to %}{%- endcapture -%}
 {%- capture condition_json -%}{% render 'weather_condition', value: current_weather.weather, night: night %}{%- endcapture -%}
 {%- assign condition = condition_json | parse_json -%}
 {%- capture temperature_json -%}{% render 'weather_number', value: current_weather.temperature.value, kind: 'number' %}{%- endcapture -%}
@@ -254,14 +228,14 @@ TRMNL template/endtemplate tags use the plain documented syntax, without hyphens
 {%- assign temperatures = temperatures_json | parse_json -%}
 {%- assign conditions = conditions_json | parse_json -%}
 {%- assign rain = rain_json | parse_json -%}
-{%- assign day_base = daily_weather.pubTime | slice: 0, 10 | append: 'T12:00:00Z' -%}
+{%- assign day_base = daily_weather.pubTime | default: current_weather.pubTime | slice: 0, 10 | append: 'T12:00:00Z' -%}
 {%- capture day_base_json -%}{% render 'weather_epoch', value: day_base %}{%- endcapture -%}
 {%- assign day_base_epoch = day_base_json | parse_json -%}
 {%- capture days_json -%}[
   {%- assign emitted = 0 -%}
-  {%- for range in temperatures -%}
+  {%- for range in temperatures limit: 5 -%}
     {%- assign i = forloop.index0 -%}
-    {%- if i >= conditions.size or emitted == 5 -%}{%- break -%}{%- endif -%}
+    {%- if i >= conditions.size -%}{%- break -%}{%- endif -%}
     {%- capture first_json -%}{% render 'weather_number', value: range.from, kind: 'number' %}{%- endcapture -%}
     {%- capture second_json -%}{% render 'weather_number', value: range.to, kind: 'number' %}{%- endcapture -%}
     {%- assign first = first_json | parse_json -%}{%- assign second = second_json | parse_json -%}
@@ -271,13 +245,9 @@ TRMNL template/endtemplate tags use the plain documented syntax, without hyphens
     {%- if day_base_epoch != nil -%}
       {%- assign day_offset = i | times: 86400 -%}
       {%- assign day_epoch = day_base_epoch | divided_by: 1000 | plus: day_offset -%}
-      {%- assign day_key = day_epoch | divided_by: 86400.0 | floor -%}
-      {%- if today_key != nil and day_key < today_key -%}{%- continue -%}{%- endif -%}
-      {%- assign day_date = day_epoch | floor | date: '%-d/%-m' -%}
-      {%- if day_key == today_key -%}{%- assign day_label = 'Today' -%}
-      {%- elsif day_key == tomorrow_key -%}{%- assign day_label = 'Tomorrow' -%}
-      {%- else -%}{%- assign day_label = day_epoch | floor | date: '%a' -%}{%- endif -%}
+      {%- assign day_date = day_epoch | floor | date: '%-d/%-m' -%}{%- assign day_label = day_epoch | floor | date: '%a' -%}
     {%- endif -%}
+    {%- if i == 0 -%}{%- assign day_label = 'Today' -%}{%- elsif i == 1 -%}{%- assign day_label = 'Tomorrow' -%}{%- endif -%}
     {%- capture state_json -%}{% render 'weather_condition', value: conditions[i].from %}{%- endcapture -%}
     {%- assign state = state_json | parse_json -%}
     {%- capture probability_json -%}{% render 'weather_number', value: rain[i], kind: 'number' %}{%- endcapture -%}
@@ -396,7 +366,7 @@ TRMNL template/endtemplate tags use the plain documented syntax, without hyphens
     <img class="{{ icon_class | default: 'w--16 h--16 lg:w--24 lg:h--24' }} no-shrink" src="{{ now.icon_url }}" alt="{{ now.condition | escape }}">
   </div>
   <span class="title {% if large_details %}lg:title--large{% endif %} w--full text--center" data-clamp="2">{{ now.condition | escape }}</span>
-  <span class="label {% if large_details %}lg:label--large{% endif %} block text--center">Feels like {{ now.feels_like }}{% if days[0].label == 'Today' %}<span class="{{ range_class | default: 'inline' }}"> · High {{ days[0].high }} · Low {{ days[0].low }}</span>{% endif %}</span>
+  <span class="label {% if large_details %}lg:label--large{% endif %} block text--center">Feels like {{ now.feels_like }}{% if days.size > 0 %}<span class="{{ range_class | default: 'inline' }}"> · High {{ days[0].high }} · Low {{ days[0].low }}</span>{% endif %}</span>
 </div>
 {% endtemplate %}
 {% template weather_sun %}
