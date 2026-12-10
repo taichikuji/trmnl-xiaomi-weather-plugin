@@ -197,8 +197,8 @@ TRMNL template/endtemplate tags use the plain documented syntax, without hyphens
   endif
 -%}
 {%- capture observed_at -%}{% render 'weather_time', value: current_weather.pubTime %}{%- endcapture -%}
-{%- capture sunrise -%}{% render 'weather_time', value: solar.from %}{% if rise != nil %} · {{ rise_date | date: '%-d/%-m' }}{% endif %}{%- endcapture -%}
-{%- capture sunset -%}{% render 'weather_time', value: solar.to %}{% if set != nil %} · {{ set_date | date: '%-d/%-m' }}{% endif %}{%- endcapture -%}
+{%- capture sunrise -%}{% if observed != nil and rise != nil and rise_date == observed_date %}{{ solar.from | slice: 11, 5 }}{% else %}—{% endif %}{%- endcapture -%}
+{%- capture sunset -%}{% if observed != nil and set != nil and set_date == observed_date %}{{ solar.to | slice: 11, 5 }}{% else %}—{% endif %}{%- endcapture -%}
 {%- capture condition_json -%}{% render 'weather_condition', value: current_weather.weather, night: night %}{%- endcapture -%}
 {%- assign condition = condition_json | parse_json -%}
 {%- capture temperature_json -%}{% render 'weather_number', value: current_weather.temperature.value, kind: 'number' %}{%- endcapture -%}
