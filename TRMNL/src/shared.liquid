@@ -170,14 +170,18 @@ TRMNL template/endtemplate tags use the plain documented syntax, without hyphens
 {%- capture observed_json -%}{% render 'weather_epoch', value: current_weather.pubTime %}{%- endcapture -%}
 {%- capture sun_json -%}{% render 'weather_values', block: daily_weather.sunRiseSet %}{%- endcapture -%}
 {%- assign sun_times = sun_json | parse_json -%}
-{%- capture rise_json -%}{% render 'weather_epoch', value: sun_times[0].from %}{%- endcapture -%}
-{%- capture set_json -%}{% render 'weather_epoch', value: sun_times[0].to %}{%- endcapture -%}
+{%- assign observed_date = current_weather.pubTime | default: '' | slice: 0, 10 -%}
+{%- assign solar = sun_times | where_exp: 'sun', 'sun.from contains observed_date' | first | default: sun_times[0] -%}
+{%- capture rise_json -%}{% render 'weather_epoch', value: solar.from %}{%- endcapture -%}
+{%- capture set_json -%}{% render 'weather_epoch', value: solar.to %}{%- endcapture -%}
 {%- liquid
   assign observed = observed_json | parse_json
   assign rise = rise_json | parse_json
   assign set = set_json | parse_json
+  assign rise_date = solar.from | slice: 0, 10
+  assign set_date = solar.to | slice: 0, 10
   assign night = false
-  if observed != nil and rise != nil and set != nil
+  if observed != nil and rise != nil and set != nil and observed_date == rise_date and observed_date == set_date
     if observed < rise or observed >= set
       assign night = true
     endif
@@ -187,15 +191,14 @@ TRMNL template/endtemplate tags use the plain documented syntax, without hyphens
   if observed != nil and age > 10800000
     assign stale = true
   endif
-  assign observed_date = current_weather.pubTime | default: '' | slice: 0, 10
   assign date_label = 'Waiting for weather'
   if observed != nil
     assign date_label = observed_date | append: 'T12:00:00Z' | date: '%a · %-d %b'
   endif
 -%}
 {%- capture observed_at -%}{% render 'weather_time', value: current_weather.pubTime %}{%- endcapture -%}
-{%- capture sunrise -%}{% render 'weather_time', value: sun_times[0].from %}{%- endcapture -%}
-{%- capture sunset -%}{% render 'weather_time', value: sun_times[0].to %}{%- endcapture -%}
+{%- capture sunrise -%}{% render 'weather_time', value: solar.from %}{% if rise != nil %} · {{ rise_date | date: '%-d/%-m' }}{% endif %}{%- endcapture -%}
+{%- capture sunset -%}{% render 'weather_time', value: solar.to %}{% if set != nil %} · {{ set_date | date: '%-d/%-m' }}{% endif %}{%- endcapture -%}
 {%- capture condition_json -%}{% render 'weather_condition', value: current_weather.weather, night: night %}{%- endcapture -%}
 {%- assign condition = condition_json | parse_json -%}
 {%- capture temperature_json -%}{% render 'weather_number', value: current_weather.temperature.value, kind: 'number' %}{%- endcapture -%}
@@ -228,7 +231,7 @@ TRMNL template/endtemplate tags use the plain documented syntax, without hyphens
 {%- assign temperatures = temperatures_json | parse_json -%}
 {%- assign conditions = conditions_json | parse_json -%}
 {%- assign rain = rain_json | parse_json -%}
-{%- assign day_base = daily_weather.pubTime | default: current_weather.pubTime | slice: 0, 10 | append: 'T12:00:00Z' -%}
+{%- assign day_base = daily_weather.pubTime | slice: 0, 10 | append: 'T12:00:00Z' -%}
 {%- capture day_base_json -%}{% render 'weather_epoch', value: day_base %}{%- endcapture -%}
 {%- assign day_base_epoch = day_base_json | parse_json -%}
 {%- capture days_json -%}[
@@ -247,7 +250,6 @@ TRMNL template/endtemplate tags use the plain documented syntax, without hyphens
       {%- assign day_epoch = day_base_epoch | divided_by: 1000 | plus: day_offset -%}
       {%- assign day_date = day_epoch | floor | date: '%-d/%-m' -%}{%- assign day_label = day_epoch | floor | date: '%a' -%}
     {%- endif -%}
-    {%- if i == 0 -%}{%- assign day_label = 'Today' -%}{%- elsif i == 1 -%}{%- assign day_label = 'Tomorrow' -%}{%- endif -%}
     {%- capture state_json -%}{% render 'weather_condition', value: conditions[i].from %}{%- endcapture -%}
     {%- assign state = state_json | parse_json -%}
     {%- capture probability_json -%}{% render 'weather_number', value: rain[i], kind: 'number' %}{%- endcapture -%}
@@ -366,7 +368,7 @@ TRMNL template/endtemplate tags use the plain documented syntax, without hyphens
     <img class="{{ icon_class | default: 'w--16 h--16 lg:w--24 lg:h--24' }} no-shrink" src="{{ now.icon_url }}" alt="{{ now.condition | escape }}">
   </div>
   <span class="title {% if large_details %}lg:title--large{% endif %} w--full text--center" data-clamp="2">{{ now.condition | escape }}</span>
-  <span class="label {% if large_details %}lg:label--large{% endif %} block text--center">Feels like {{ now.feels_like }}{% if days.size > 0 %}<span class="{{ range_class | default: 'inline' }}"> · High {{ days[0].high }} · Low {{ days[0].low }}</span>{% endif %}</span>
+  <span class="label {% if large_details %}lg:label--large{% endif %} block text--center">Feels like {{ now.feels_like }}{% if days.size > 0 %}<span class="{{ range_class | default: 'inline' }}"> · {% if days[0].label %}{{ days[0].label }} {{ days[0].date }}{% else %}Undated forecast{% endif %} · High {{ days[0].high }} · Low {{ days[0].low }}</span>{% endif %}</span>
 </div>
 {% endtemplate %}
 {% template weather_sun %}
@@ -387,7 +389,7 @@ TRMNL template/endtemplate tags use the plain documented syntax, without hyphens
     {% for day in forecast_days %}
     <div class="grid grid--cols-12 gap--xsmall grow {% unless forloop.last %}border--h-5{% endunless %}">
       <div class="col--span-2 flex flex--col flex--start gap--none w--min-0 self--center {% if portrait_compact %}portrait:col--span-12 portrait:flex--row portrait:flex--between{% endif %}">
-        <span class="label {% if large_details %}lg:label--large lg:text--bold{% endif %} w--full {% if portrait_compact %}portrait:w--auto{% endif %}" data-clamp="1">{{ day.label | default: '—' | replace: 'Tomorrow', 'Tmrw' }}</span>
+        <span class="label {% if large_details %}lg:label--large lg:text--bold{% endif %} w--full {% if portrait_compact %}portrait:w--auto{% endif %}" data-clamp="1">{{ day.label | default: '—' }}</span>
         <span class="label text--regular w--full {% if portrait_compact %}portrait:w--auto{% endif %}">{{ day.date }}</span>
       </div>
       <div class="col--span-3 flex flex--row flex--center-y flex--center-x gap--xsmall {% if large_details %}lg:gap--none{% endif %} {% if portrait_compact %}portrait:col--span-5{% endif %}">

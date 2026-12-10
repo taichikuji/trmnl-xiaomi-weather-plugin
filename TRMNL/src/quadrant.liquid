@@ -8,7 +8,7 @@
     <div class="outline p--2 grid grid--cols-2 gap--small">
       <span class="label">Wind {{ now.wind }} {{ now.wind_unit | escape }} {{ now.wind_direction }}</span>
       <span class="label">Humidity {{ now.humidity }}</span>
-      {% if days.size > 0 %}<span class="label">Precip. {{ days[0].rain }}</span>{% endif %}
+      {% if days.size > 0 %}<span class="label">Precip. {{ days[0].rain }} · {% if days[0].label %}{{ days[0].date }}{% else %}undated{% endif %}</span>{% endif %}
       <span class="label">Sunrise {{ sunrise }}</span>
       <span class="label">Sunset {{ sunset }}</span>
     </div>
