@@ -1,5 +1,7 @@
 # Atmosphere
 
+[![TRMNL installs](https://badges.trmnl.us/badge/installs?recipe=495797)](https://trmnl.com/recipes/495797)
+
 Atmosphere (formerly Xiaomi Weather) displays current conditions and forecasts on your TRMNL, using the same weather endpoint as Xiaomi phones. See the temperature, hourly forecast, five-day outlook and provider-reported alerts with TRMNL's official weather icons.
 
 <a href="https://trmnl.com/recipes/495797"><img width="150" alt="Works with TRMNL" src="https://trmnl.com/images/brand/badges/light/works-with-trmnl/trmnl-badge-works-with-light.svg" /></a>
